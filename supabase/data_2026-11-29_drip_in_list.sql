@@ -194,3 +194,7 @@ select 'items ' || count(*) || ' | priced ' || count(b.product_id) || ' | on req
 from boh_restaurant_products rp join boh_products p on p.id = rp.product_id
 left join boh_product_best_rate b on b.product_id = p.id
 where rp.restaurant_id = '59e076d9-1db5-47d3-85d7-a93d80a6c259' and rp.active and p.active;
+
+-- also run (29 Nov): placeholder rates on Drip In items become "price on request" (also for The Waffle Co, which shares them)
+update boh_vendor_rates vr set active = false, updated_at = now() from boh_restaurant_products rp
+ where rp.product_id = vr.product_id and rp.restaurant_id = '59e076d9-1db5-47d3-85d7-a93d80a6c259' and vr.active and vr.rate = 10000;
