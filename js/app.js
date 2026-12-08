@@ -1,10 +1,10 @@
-import { sb, state, $, $$, esc, toast, q, modal, callUsersFn } from "./lib.js?v=23";
-import * as admin from "./admin.js?v=23";
-import * as reports from "./reports.js?v=23";
-import * as coord from "./coordinator.js?v=23";
-import * as cust from "./customer.js?v=23";
-import * as growth from "./growth.js?v=23";
-import * as vend from "./vendor.js?v=23";
+import { sb, state, $, $$, esc, toast, q, modal, callUsersFn } from "./lib.js?v=24";
+import * as admin from "./admin.js?v=24";
+import * as reports from "./reports.js?v=24";
+import * as coord from "./coordinator.js?v=24";
+import * as cust from "./customer.js?v=24";
+import * as growth from "./growth.js?v=24";
+import * as vend from "./vendor.js?v=24";
 
 const root = document.getElementById("root");
 

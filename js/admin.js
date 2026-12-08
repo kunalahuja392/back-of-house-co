@@ -3,8 +3,8 @@ import {
   uploadImage, tabs, statusBadge, dueBadge, dueText, stepsHTML, allocSteps, orderSteps, telLinks, DELIVERY_LABEL, NEXT_STEP, STEP_BUTTON,
   OVERHEAD_KINDS, payBadge, PAY_MODE, todayIST, daysAgoIST, downloadCSV, promptBox, orderAlloc, canDeliver,
   flowGuide, flowHTML, openBill, billNo, billTitle, PAYMENT_METHODS,
-} from "./lib.js?v=23";
-import { DAYS, reviewVendor, vendorLogins, listingEditor } from "./growth.js?v=23";
+} from "./lib.js?v=24";
+import { DAYS, reviewVendor, vendorLogins, listingEditor } from "./growth.js?v=24";
 
 const isSuper = () => state.me.role === "super_admin";
 const isStaff = () => ["admin", "super_admin"].includes(state.me.role);
@@ -1662,7 +1662,7 @@ export async function notifications(el) {
 // ====================================================================== BILLING (admins and coordinators)
 export async function billing(el) {
   const team = ["admin", "super_admin", "coordinator"].includes(state.me.role);
-  const rests = await q(sb.from("boh_restaurants").select("id,name,active").order("name"));
+  const rests = await q(sb.from("boh_restaurants").select("id,name,active,email").order("name"));
   const restMap = Object.fromEntries(rests.map((r) => [r.id, r]));
   el.innerHTML = `
     <div class="page-head"><div><h1>Billing</h1>
@@ -1727,12 +1727,14 @@ async function newBill(rests, done) {
     title: "New bill",
     body: `
       <div class="form-grid">
-        <div class="field"><label>1. Restaurant</label><select id="br"><option value="">— choose —</option>${rests.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("")}</select></div>
+        <div class="field"><label>1. Customer</label><div class="row" style="gap:.4rem;flex-wrap:nowrap"><select id="br" style="flex:1"><option value="">— choose —</option>${rests.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("")}</select><button class="btn sm" id="bnew" type="button" title="Customer not on the portal">+ New customer</button></div>
+          <div class="small muted">Not on the portal? Add them with <b>+ New customer</b> — no login needed.</div></div>
         <div class="field"><label>Find item</label><input id="bs" placeholder="Search products…" disabled></div>
       </div>
       <label class="row small" style="font-weight:400;margin:-.3rem 0 .4rem"><input type="checkbox" id="bonly" checked> Only this restaurant's ordering list</label>
       <div class="field"><label>2. Items — enter quantity (price is the restaurant's price; change it if needed)</label>
-        <div id="bcat" style="max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px"><div class="empty small">Choose a restaurant first.</div></div></div>
+        <div id="bcat" style="max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px"><div class="empty small">Choose a customer first.</div></div>
+        <button class="btn sm" id="badd" type="button" style="margin-top:.4rem" disabled>+ Add an item not in the list (our own product)</button></div>
       <div class="card" style="padding:.7rem;margin-top:.5rem"><div class="row between"><b>Bill total</b><b id="btot" style="font-size:1.3rem">₹0.00</b></div><div id="bsel" class="small muted"></div></div>
       <div class="form-grid" style="margin-top:.6rem">
         <div class="field"><label>3. Delivery date</label><input type="date" id="bdd" value="${todayIST()}"></div>
@@ -1759,9 +1761,9 @@ async function newBill(rests, done) {
     const list = cat.filter((p) => (!only || p.on_list || cart[p.product_id]?.qty) && (!term || (p.product_name + " " + (p.display_name || "") + " " + p.category_name).toLowerCase().includes(term)));
     E("#bcat").innerHTML = list.length ? `<table class="bill-lines"><thead><tr><th>Item</th><th>Unit</th><th class="right">Price ₹</th><th class="right">Qty</th><th class="right">Amount</th></tr></thead><tbody>
       ${list.slice(0, 300).map((p) => { const c = cart[p.product_id]; return `<tr>
-        <td>${esc(p.product_name)}${p.display_name ? ` <span class="small muted">(${esc(p.display_name)})</span>` : ""}<div class="small muted">${esc(p.category_name)}${p.on_list ? "" : " · not on their list"}</div></td>
+        <td>${esc(p.product_name)}${p.display_name ? ` <span class="small muted">(${esc(p.display_name)})</span>` : ""}<div class="small muted">${esc(p.category_name)}${p.on_list ? "" : " · not on their list"}${p.price == null ? " · no price yet" : ""}</div></td>
         <td class="small">${esc(p.unit || "")}</td>
-        <td class="right"><input type="number" step="0.01" min="0" data-pr="${p.product_id}" value="${c?.price ?? Number(p.price || 0).toFixed(2)}"></td>
+        <td class="right"><input type="number" step="0.01" min="0" data-pr="${p.product_id}" value="${c?.price ?? (p.price == null ? "" : Number(p.price).toFixed(2))}" placeholder="price"></td>
         <td class="right"><input type="number" step="0.001" min="0" data-qt="${p.product_id}" value="${c?.qty || ""}" placeholder="0"></td>
         <td class="right" data-am="${p.product_id}">${c?.qty ? money(c.qty * c.price) : ""}</td></tr>`; }).join("")}</tbody></table>`
       : '<div class="empty small">No matching products.</div>';
@@ -1779,30 +1781,100 @@ async function newBill(rests, done) {
     if (!E("#br").value) { E("#bs").disabled = true; return; }
     E("#bcat").innerHTML = '<div class="empty small">Loading…</div>';
     cat = await q(sb.rpc("boh_bill_catalog", { p_rest: E("#br").value }));
-    E("#bs").disabled = false;
+    E("#bs").disabled = false; E("#badd").disabled = false;
     if (!cat.some((p) => p.on_list)) E("#bonly").checked = false;
     paint();
   };
+  E("#bnew").onclick = () => quickCustomer((c) => {
+    rests.push(c);
+    E("#br").insertAdjacentHTML("beforeend", `<option value="${c.id}">${esc(c.name)}</option>`);
+    E("#br").value = c.id; E("#br").onchange();
+  });
+  E("#badd").onclick = () => quickProduct(async (pid, line) => {
+    cat = await q(sb.rpc("boh_bill_catalog", { p_rest: E("#br").value }));
+    const p = cat.find((x) => x.product_id === pid);
+    cart[pid] = { qty: line.qty, price: line.price, name: p?.product_name || line.name, custom: true };
+    E("#bonly").checked = false; E("#bs").value = ""; paint(); paintTotal();
+  });
   E("#bs").oninput = paint; E("#bonly").onchange = paint;
   E("#bpm").onchange = () => { E("#bref").style.display = E("#bpm").value && E("#bpm").value !== "Cash" ? "" : "none"; };
   E("#bcx").onclick = () => m.close();
   E("#bgo").onclick = async () => {
     const rest = E("#br").value;
     const items = Object.entries(cart).filter(([, x]) => x.qty > 0).map(([pid, x]) => ({ product_id: pid, qty: x.qty, ...(x.custom ? { price: x.price } : {}) }));
-    if (!rest) return toast("Choose the restaurant", true);
+    if (!rest) return toast("Choose the customer", true);
     if (!items.length) return toast("Enter a quantity for at least one item", true);
     const pm = E("#bpm").value, ref = E("#bref").value.trim();
     if (pm && pm !== "Cash" && !ref) return toast("Enter the payment reference", true);
     const zero = Object.values(cart).find((x) => x.qty > 0 && !(x.price > 0));
     if (zero) return toast(`Enter a price for ${zero.name}`, true);
-    if (!(await confirmBox(`Create a bill of ${money(total())} for ${rests.find((r) => r.id === rest)?.name}?${E("#bdel").checked ? " Marked delivered." : ""}${pm ? " Payment received by " + pm + "." : ""} The restaurant will get it by email / WhatsApp.`))) return;
+    if (!(await confirmBox(`Create a bill of ${money(total())} for ${rests.find((r) => r.id === rest)?.name}?${E("#bdel").checked ? " Marked delivered." : ""}${pm ? " Payment received by " + pm + "." : ""} ${rests.find((r) => r.id === rest)?.email ? " The customer will get it by email." : " Download or print it to hand it over."}`))) return;
     E("#bgo").disabled = true;
     try {
       const id = await q(sb.rpc("boh_staff_bill", { p_rest: rest, p_items: items, p_notes: E("#bnote").value.trim() || null, p_payment_mode: E("#bmode").value,
         p_delivery: E("#bdd").value || null, p_delivered: E("#bdel").checked, p_paid_method: pm || null, p_paid_ref: ref || null }));
-      m.close(); toast("Bill created and sent to the restaurant"); refreshCounts(); done?.();
+      m.close(); toast("Bill created"); refreshCounts(); done?.();
       openBill(id, { team: true });
     } catch { E("#bgo").disabled = false; }
+  };
+}
+
+// a customer we only bill — not on the portal, no login
+function quickCustomer(done) {
+  const m = modal({
+    title: "New customer (billing only)",
+    body: `<p class="small muted">For a restaurant or buyer who is not on the portal. They get no login — you just bill them. You can give them a login later from Restaurants.</p>
+      <div class="field"><label>Business / customer name *</label><input name="name" placeholder="e.g. Hotel Sunrise"></div>
+      <div class="form-grid">
+        <div class="field"><label>Contact person</label><input name="contact"></div>
+        <div class="field"><label>Phone</label><input name="phone" inputmode="tel"></div>
+        <div class="field"><label>Email (bill is emailed if given)</label><input name="email" type="email"></div>
+        <div class="field"><label>GSTIN</label><input name="gstin" style="text-transform:uppercase"></div>
+      </div>
+      <div class="field"><label>Billing address</label><textarea name="address" rows="2"></textarea></div>`,
+    footer: `<button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Add customer</button>`,
+  });
+  $("[data-x]", m.el).onclick = () => m.close();
+  $("[data-ok]", m.el).onclick = async (e) => {
+    const f = formData(m.el.querySelector(".modal-b"));
+    if (!f.name?.trim()) return toast("Enter the customer name", true);
+    e.target.disabled = true;
+    try {
+      const id = await q(sb.rpc("boh_quick_customer", { p_name: f.name, p_contact: f.contact || null, p_phone: f.phone || null, p_email: f.email || null, p_address: f.address || null, p_gstin: f.gstin || null }));
+      m.close(); toast("Customer added"); done({ id, name: f.name.trim(), active: true, email: f.email || null });
+    } catch { e.target.disabled = false; }
+  };
+}
+
+// one of our own products, added while billing
+async function quickProduct(done) {
+  const cats = await q(sb.from("boh_categories").select("id,name").eq("active", true).order("name"));
+  const m = modal({
+    title: "Add our own product",
+    body: `<p class="small muted">The item is saved in the product list, so next time you can just search for it.</p>
+      <div class="field"><label>Item name *</label><input name="name" placeholder="e.g. BOH kitchen towel roll"></div>
+      <div class="form-grid">
+        <div class="field"><label>Category *</label><select name="cat">${cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
+        <div class="field"><label>Unit *</label><input name="unit" placeholder="pcs / kg / pack / box"></div>
+        <div class="field"><label>Selling price per unit (₹) *</label><input name="price" type="number" step="0.01" min="0"></div>
+        <div class="field"><label>Quantity on this bill *</label><input name="qty" type="number" step="0.001" min="0" value="1"></div>
+        <div class="field"><label>Our cost per unit (₹, optional)</label><input name="cost" type="number" step="0.01" min="0" placeholder="for profit reports"></div>
+      </div>`,
+    footer: `<button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Add to bill</button>`,
+  });
+  $("[data-x]", m.el).onclick = () => m.close();
+  $("[data-ok]", m.el).onclick = async (e) => {
+    const f = formData(m.el.querySelector(".modal-b"));
+    const price = Number(f.price), qty = Number(f.qty);
+    if (!f.name?.trim() || !f.unit?.trim()) return toast("Enter the item name and unit", true);
+    if (!(price > 0)) return toast("Enter the selling price", true);
+    if (!(qty > 0)) return toast("Enter the quantity", true);
+    e.target.disabled = true;
+    try {
+      const pid = await q(sb.rpc("boh_quick_product", { p_category: f.cat, p_name: f.name, p_unit: f.unit, p_cost: Number(f.cost) > 0 ? Number(f.cost) : null }));
+      m.close(); toast("Item added to the bill");
+      await done(pid, { name: f.name.trim(), qty, price });
+    } catch { e.target.disabled = false; }
   };
 }
 
@@ -1819,6 +1891,8 @@ export async function billingSettings(el) {
       <div class="form-grid">
         <div class="field"><label>GSTIN on bills</label><input name="company_gstin" value="${esc(s.company_gstin || "")}" style="text-transform:uppercase"></div>
         <div class="field"><label>Email on bills</label><input name="company_email" type="email" value="${esc(s.company_email || "")}" placeholder="orders@backofhouseco.in"></div>
+        <div class="field"><label>Phone on bills</label><input name="company_phone" value="${esc(s.company_phone || "")}" placeholder="optional"></div>
+        <div class="field"><label>Logo on bills</label><input type="file" id="blogo" accept="image/*"><div id="blogoprev" style="margin-top:.4rem"></div><input type="hidden" name="invoice_logo_url" value="${esc(s.invoice_logo_url || "")}"></div>
         <div class="field"><label>Invoice number prefix</label><input name="invoice_prefix" value="${esc(s.invoice_prefix || "BOH/")}"><div class="small muted">Next invoice e.g. ${esc(s.invoice_prefix || "BOH/")}1001</div></div>
         <div class="field"><label>Portal address (used in email links)</label><input name="portal_url" value="${esc(s.portal_url || "https://ordering.backofhouseco.in")}"></div>
       </div>
@@ -1826,8 +1900,19 @@ export async function billingSettings(el) {
       <div class="field"><label>Terms printed at the bottom of every bill</label><textarea name="invoice_terms" rows="2">${esc(s.invoice_terms || "")}</textarea></div>
       <button class="btn primary" id="bsave">Save bill settings</button>
     </div>`);
+  const lg = () => $('[name="invoice_logo_url"]', el).value;
+  const drawLogo = () => ($("#blogoprev", el).innerHTML = lg() ? `<img src="${esc(lg())}" style="max-width:180px;max-height:70px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff;padding:4px"> <button class="btn sm" id="blogorm" type="button">Remove</button>` : '<span class="small muted">No logo yet — bills show a "B" mark. A wide PNG with a transparent or white background works best.</span>');
+  drawLogo();
+  $("#blogoprev", el).addEventListener("click", (e) => { if (e.target.id === "blogorm") { $('[name="invoice_logo_url"]', el).value = ""; drawLogo(); } });
+  $("#blogo", el).onchange = async (e) => {
+    if (!e.target.files[0]) return;
+    $("#bsave", el).disabled = true;
+    try { $('[name="invoice_logo_url"]', el).value = await uploadImage(e.target.files[0], "brand"); drawLogo(); toast("Logo uploaded — click Save bill settings"); }
+    finally { $("#bsave", el).disabled = false; }
+  };
   $("#bsave", el).onclick = async () => {
     const f = formData($("#bsf", el));
+    f.invoice_logo_url = f.invoice_logo_url || null; f.company_phone = f.company_phone || null;
     f.default_coordinator_id = f.default_coordinator_id || null;
     if (f.company_gstin) f.company_gstin = f.company_gstin.toUpperCase();
     f.invoice_prefix = f.invoice_prefix || "BOH/"; f.invoice_terms = f.invoice_terms || ""; f.portal_url = (f.portal_url || "https://ordering.backofhouseco.in").replace(/\/+$/, "");

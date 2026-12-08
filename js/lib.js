@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_KEY, USERS_FUNCTION } from "./config.js?v=23";
+import { SUPABASE_URL, SUPABASE_KEY, USERS_FUNCTION } from "./config.js?v=24";
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -353,7 +353,7 @@ export function invoiceHTML(d, names = {}) {
     ${st ? `<div style="position:absolute;top:86px;left:42%;transform:rotate(-10deg);border:3px solid ${st[1]};color:${st[1]};font-weight:800;font-size:22px;letter-spacing:2px;padding:4px 14px;border-radius:8px;opacity:.75">${st[0]}</div>` : ""}
     <table style="width:100%;border-collapse:collapse"><tr>
       <td style="vertical-align:top">
-        <div style="display:flex;align-items:center;gap:10px"><div style="width:38px;height:38px;border-radius:9px;background:#1f3a2e;color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center">B</div>
+        <div style="display:flex;align-items:center;gap:12px">${c.logo ? `<img src="${esc(c.logo)}" crossorigin="anonymous" alt="" style="max-height:58px;max-width:170px;object-fit:contain">` : `<div style="width:44px;height:44px;border-radius:10px;background:#1f3a2e;color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center">B</div>`}
           <div><div style="font-size:19px;font-weight:800">${esc(c.name || "Back of House Co")}</div><div style="color:#6b665e;font-size:11px">Restaurant supplies · procurement</div></div></div>
         <div style="margin-top:8px;color:#4a463f;font-size:11.5px">${c.address ? esc(c.address).replace(/\n/g, "<br>") + "<br>" : ""}${[c.phone && "📞 " + esc(c.phone), c.email && "✉ " + esc(c.email)].filter(Boolean).join(" · ")}${c.gstin ? "<br>GSTIN: <b>" + esc(c.gstin) + "</b>" : ""}</div>
       </td>
