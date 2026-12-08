@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_KEY, USERS_FUNCTION } from "./config.js?v=26";
+import { SUPABASE_URL, SUPABASE_KEY, USERS_FUNCTION } from "./config.js?v=27";
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -345,98 +345,95 @@ export function invoiceHTML(d, names = {}) {
   const paid = o.payment_status === "paid", cancelled = o.status === "cancelled";
   const pending = lines.some((l) => l.unit_price == null);
   const sub = lines.reduce((a, l) => a + Number(l.line_total || 0), 0);
-  const total = Number(o.total || 0);
-  const round = Math.round((total - sub) * 100) / 100;
+  const total = Number(o.total || 0), adj = Math.round((total - sub) * 100) / 100;
   const D = (x) => (x ? new Date(x).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—");
   const m = (x) => "₹" + Number(x || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const q3 = (x) => Number(x).toLocaleString("en-IN", { maximumFractionDigits: 3 });
-  const INK = "#18191a", GOLD = "#e8a43c", MUTED = "#6b6b6b", LINE = "#e7e3dc", SOFT = "#faf7f1";
-  const st = cancelled ? ["Cancelled", "#b3261e", "#fdecea"] : paid ? ["Paid", "#1b7f3b", "#e8f5ec"] : o.invoice_no ? ["Payment due", "#9a5b00", "#fff4e0"] : ["Estimate", "#4a4a4a", "#f0f0f0"];
+  const INK = "#18191a", GOLD = "#e8a43c", MUTED = "#707070", LINE = "#e9e5de", SOFT = "#f8f6f2";
+  const title = cancelled ? "Cancelled" : o.invoice_no ? (c.gstin ? "Tax invoice" : "Invoice") : "Proforma invoice";
+  const st = cancelled ? ["Cancelled", "#b3261e", "#fdecea"] : paid ? ["Paid", "#1b7f3b", "#e7f4eb"] : o.invoice_no ? ["Payment due", "#9a5b00", "#fff1d9"] : ["Estimate", "#555", "#efefef"];
   const T = "border-collapse:collapse;border:0;margin:0;width:100%";
-  const cell = "border:0;text-transform:none;letter-spacing:normal;font-weight:inherit;background:none";
-  const lbl = `color:${MUTED};font-size:10px;text-transform:uppercase;letter-spacing:.9px;font-weight:700;margin-bottom:4px`;
-  const bank = c.account_no ? `Bank: ${[c.bank_name && esc(c.bank_name), "A/c <b>" + esc(c.account_no) + "</b>", c.ifsc && "IFSC <b>" + esc(c.ifsc) + "</b>"].filter(Boolean).join(" · ")}${c.account_name || c.branch ? "<br>" + [c.account_name && "Name: " + esc(c.account_name), c.branch && "Branch: " + esc(c.branch)].filter(Boolean).join(" · ") : ""}` : "";
-  const contact = [c.phone && esc(c.phone), c.email && esc(c.email)].filter(Boolean).join("  ·  ");
+  const C = "border:0;background:none;text-transform:none;letter-spacing:normal;font-weight:inherit";
+  const lbl = `font-size:9.5px;text-transform:uppercase;letter-spacing:1.1px;font-weight:700;color:${MUTED}`;
+  const party = (who, x, extra = "") => `<div style="${lbl};margin-bottom:6px">${who}</div>
+    <div style="font-size:14px;font-weight:700;line-height:1.3">${esc(x.name || "")}</div>
+    <div style="color:#3a3a3a;font-size:11.5px;margin-top:3px;line-height:1.55">${x.contact ? esc(x.contact) + "<br>" : ""}${x.address ? esc(x.address).replace(/\n/g, "<br>") + "<br>" : ""}${[x.phone && esc(x.phone), x.email && esc(x.email)].filter(Boolean).join(" · ")}${x.gstin ? `<br>GSTIN: <b>${esc(x.gstin)}</b>` : ""}${extra}</div>`;
   const meta = [
-    [o.invoice_no ? "Invoice no." : "Proforma no.", `<b>${esc(billNo(o))}</b>`],
+    [o.invoice_no ? "Invoice no." : "Proforma no.", esc(billNo(o))],
     [o.invoice_no ? "Invoice date" : "Date", D(o.invoice_date || o.created_at)],
-    ["Order no.", "#" + o.order_no],
-    ["Delivery", o.delivered_at ? "Delivered " + D(o.delivered_at) : D(o.delivery_date)],
-    ["Terms", o.payment_mode === "prepaid" ? "Pre-pay" : "Pay on delivery"],
+    ["Order", "#" + o.order_no],
+    [o.delivered_at ? "Delivered" : "Delivery", o.delivered_at ? D(o.delivered_at) : D(o.delivery_date)],
   ];
-  return `<div class="inv" style="font-family:Inter,'Segoe UI',Arial,sans-serif;color:${INK};background:#fff;width:760px;max-width:100%;margin:0 auto;box-sizing:border-box;font-size:12.5px;line-height:1.5;position:relative;text-align:left">
-    <div style="height:8px;background:${INK}"></div><div style="height:3px;background:${GOLD}"></div>
-    <div style="padding:24px 32px 22px">
-    <table style="${T}"><tr>
-      <td style="${cell};vertical-align:top;padding:0">
-        ${c.logo ? `<img src="${esc(c.logo)}" crossorigin="anonymous" alt="${esc(c.name || "Back of House Co")}" style="height:82px;max-width:210px;object-fit:contain;display:block;margin-left:-4px">`
-          : `<div style="font-size:22px;font-weight:800">${esc(c.name || "Back of House Co")}</div>`}
-        <div style="margin-top:10px;color:#3d3d3d;font-size:11.5px;max-width:300px">${c.address ? esc(c.address).replace(/\n/g, "<br>") : ""}${contact ? "<br>" + contact : ""}${c.gstin ? `<br>GSTIN <b>${esc(c.gstin)}</b>` : ""}</div>
-      </td>
-      <td style="${cell};vertical-align:top;text-align:right;padding:0;width:300px">
-        <div style="font-size:26px;font-weight:800;letter-spacing:1px;text-transform:uppercase">${cancelled ? "Cancelled bill" : o.invoice_no ? "Invoice" : "Proforma invoice"}</div>
-        <div style="display:inline-block;margin-top:6px;padding:3px 12px;border-radius:999px;background:${st[2]};color:${st[1]};font-weight:700;font-size:11px;letter-spacing:.8px;text-transform:uppercase">${st[0]}</div>
-        <table style="${T};margin-top:12px;font-size:12px">${meta.map(([k, v]) => `<tr><td style="${cell};padding:2px 0;color:${MUTED};text-align:right">${k}</td><td style="${cell};padding:2px 0 2px 14px;text-align:right;white-space:nowrap">${v}</td></tr>`).join("")}</table>
-      </td></tr></table>
+  const bank = c.account_no ? [c.bank_name && esc(c.bank_name), `A/c <b>${esc(c.account_no)}</b>`, c.ifsc && `IFSC <b>${esc(c.ifsc)}</b>`, c.account_name && esc(c.account_name)].filter(Boolean).join(" · ") : "";
+  const showPay = !paid && !cancelled && (c.upi || bank || c.qr);
+  const row = (l, i) => `<tr style="page-break-inside:avoid;background:${i % 2 ? SOFT : "#fff"}">
+      <td style="${C};padding:9px 10px;color:${MUTED};font-size:11px">${String(i + 1).padStart(2, "0")}</td>
+      <td style="${C};padding:9px 10px"><div style="font-weight:600">${esc(names[l.product_id] || l.product_name)}</div>${l.category_name ? `<div style="color:#8a8a8a;font-size:10.5px">${esc(l.category_name)}</div>` : ""}</td>
+      <td style="${C};padding:9px 10px;text-align:right">${q3(l.qty)} <span style="color:${MUTED};font-size:11px">${esc(l.unit || "")}</span></td>
+      <td style="${C};padding:9px 10px;text-align:right">${l.unit_price == null ? `<span style="color:#9a5b00">On request</span>` : m(l.unit_price)}</td>
+      <td style="${C};padding:9px 10px;text-align:right;font-weight:700">${l.line_total == null ? `<span style="color:#9a5b00;font-weight:400">To confirm</span>` : m(l.line_total)}</td></tr>`;
+  return `<div class="inv" style="font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif;color:${INK};background:#fff;width:760px;max-width:100%;min-height:1060px;margin:0 auto;box-sizing:border-box;font-size:12.5px;line-height:1.45;text-align:left;display:flex;flex-direction:column;position:relative;overflow:hidden">
+    ${paid || cancelled ? `<div style="position:absolute;top:470px;left:0;right:0;text-align:center;font-size:120px;font-weight:900;letter-spacing:12px;color:${paid ? "rgba(27,127,59,.06)" : "rgba(179,38,30,.06)"};transform:rotate(-18deg);pointer-events:none">${paid ? "PAID" : "VOID"}</div>` : ""}
+    <div style="padding:30px 36px 0">
+      <table style="${T}"><tr>
+        <td style="${C};vertical-align:middle;padding:0">${c.logo ? `<img src="${esc(c.logo)}" crossorigin="anonymous" alt="${esc(c.name || "")}" style="height:76px;max-width:220px;object-fit:contain;display:block;margin-left:-4px">` : `<div style="font-size:24px;font-weight:800">${esc(c.name || "Back of House Co")}</div>`}</td>
+        <td style="${C};vertical-align:middle;text-align:right;padding:0">
+          <div style="font-size:30px;font-weight:800;letter-spacing:.5px;line-height:1">${title}</div>
+          <div style="margin-top:8px;font-size:13px;color:${MUTED}"># <b style="color:${INK}">${esc(billNo(o))}</b>
+            <span style="display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:${st[2]};color:${st[1]};font-weight:700;font-size:10px;letter-spacing:.8px;text-transform:uppercase;vertical-align:1px">${st[0]}</span></div>
+        </td></tr></table>
+      <div style="height:3px;background:linear-gradient(90deg,${INK} 0,${INK} 72%,${GOLD} 72%);margin:20px 0 0"></div>
+      <table style="${T};background:${SOFT}"><tr>${meta.map(([k, v], i) => `<td style="${C};padding:10px 14px;${i ? `border-left:1px solid ${LINE};` : ""}width:25%"><div style="${lbl}">${k}</div><div style="font-weight:600;margin-top:2px">${v}</div></td>`).join("")}</tr></table>
 
-    <table style="${T};margin-top:20px"><tr>
-      <td style="${cell};vertical-align:top;width:50%;padding:12px 14px;background:${SOFT};border-left:3px solid ${GOLD}">
-        <div style="${lbl}">Bill to</div>
-        <div style="font-size:14.5px;font-weight:700">${esc(r.name || "")}</div>
-        <div style="color:#3d3d3d;font-size:11.5px">${r.contact ? esc(r.contact) + "<br>" : ""}${r.address ? esc(r.address).replace(/\n/g, "<br>") + "<br>" : ""}${[r.phone && esc(r.phone), r.email && esc(r.email)].filter(Boolean).join("  ·  ")}${r.gstin ? `<br>GSTIN <b>${esc(r.gstin)}</b>` : ""}</div>
-      </td>
-      <td style="${cell};width:14px;padding:0"></td>
-      <td style="${cell};vertical-align:top;padding:12px 14px;background:${SOFT}">
-        <div style="${lbl}">${paid ? "Payment received" : "Amount due"}</div>
-        <div style="font-size:22px;font-weight:800;color:${paid ? "#1b7f3b" : cancelled ? MUTED : INK}">${m(total)}</div>
-        <div style="color:#3d3d3d;font-size:11.5px">${paid ? `Paid ${D(o.paid_at)}${o.payment_method ? " · " + esc(o.payment_method) : ""}${o.payment_ref && o.payment_ref !== o.payment_method ? "<br>Ref: " + esc(o.payment_ref) : ""}` : cancelled ? "This bill was cancelled." : o.payment_mode === "prepaid" ? "Please pay before delivery." : "Payable on delivery."}
-          ${d.coordinator?.name ? `<br>Your coordinator: <b>${esc(d.coordinator.name)}</b>${d.coordinator.phone ? " · " + esc(d.coordinator.phone) : ""}` : ""}</div>
-      </td></tr></table>
+      <table style="${T};margin-top:22px"><tr>
+        <td style="${C};vertical-align:top;width:50%;padding:0 18px 0 0">${party("Billed by", { name: c.name || "Back of House Co", address: c.address, phone: c.phone, email: c.email, gstin: c.gstin })}</td>
+        <td style="${C};vertical-align:top;padding:0 0 0 18px;border-left:1px solid ${LINE}">${party("Billed to", r, d.coordinator?.name ? `<br><span style="color:${MUTED}">Coordinator:</span> ${esc(d.coordinator.name)}${d.coordinator.phone ? " · " + esc(d.coordinator.phone) : ""}` : "")}</td>
+      </tr></table>
 
-    <table style="${T};margin-top:20px;font-size:12px">
-      <thead><tr>
-        ${[["#", "left", "28px"], ["Item", "left", ""], ["Qty", "right", "60px"], ["Unit", "left", "70px"], ["Rate", "right", "90px"], ["Amount", "right", "100px"]]
-          .map(([h, al, w]) => `<th style="${cell};padding:9px 8px;text-align:${al};${w ? "width:" + w + ";" : ""}background:${INK};color:#fff;font-weight:700;font-size:11px;letter-spacing:.6px;text-transform:uppercase">${h}</th>`).join("")}
-      </tr></thead>
-      <tbody>${lines.map((l, i) => `<tr style="page-break-inside:avoid">
-        <td style="${cell};padding:8px;border-bottom:1px solid ${LINE};color:${MUTED}">${i + 1}</td>
-        <td style="${cell};padding:8px;border-bottom:1px solid ${LINE}"><div style="font-weight:600">${esc(names[l.product_id] || l.product_name)}</div>${l.category_name ? `<div style="color:#8f8f8f;font-size:10.5px">${esc(l.category_name)}</div>` : ""}</td>
-        <td style="${cell};padding:8px;border-bottom:1px solid ${LINE};text-align:right">${q3(l.qty)}</td>
-        <td style="${cell};padding:8px;border-bottom:1px solid ${LINE};color:#3d3d3d">${esc(l.unit || "")}</td>
-        <td style="${cell};padding:8px;border-bottom:1px solid ${LINE};text-align:right">${l.unit_price == null ? `<span style="color:#9a5b00">On request</span>` : m(l.unit_price)}</td>
-        <td style="${cell};padding:8px;border-bottom:1px solid ${LINE};text-align:right;font-weight:700">${l.line_total == null ? `<span style="color:#9a5b00;font-weight:400">To be confirmed</span>` : m(l.line_total)}</td></tr>`).join("")}</tbody></table>
-    ${pending ? `<div style="margin-top:10px;padding:8px 12px;background:#fff4e0;border-radius:6px;font-size:11.5px;color:#6b4300">Items marked <b>To be confirmed</b> are priced on request. Their price is added before delivery; the total below covers priced items only.</div>` : ""}
+      <table style="${T};margin-top:24px;font-size:12px">
+        <thead><tr>${[["#", "left", "34px"], ["Item", "left", ""], ["Qty", "right", "110px"], ["Rate", "right", "100px"], ["Amount", "right", "110px"]]
+          .map(([h, al, w]) => `<th style="${C};padding:10px;text-align:${al};${w ? "width:" + w + ";" : ""}background:${INK};color:#fff;font-weight:600;font-size:10.5px;letter-spacing:.8px;text-transform:uppercase">${h}</th>`).join("")}</tr></thead>
+        <tbody>${lines.map(row).join("")}</tbody></table>
+      <div style="height:1px;background:${LINE}"></div>
+      ${pending ? `<div style="margin-top:10px;padding:8px 12px;background:#fff1d9;border-radius:6px;font-size:11.5px;color:#6b4300">Items marked <b>To confirm</b> are priced on request — their price is added before delivery. The total covers priced items only.</div>` : ""}
 
-    <table style="${T};margin-top:14px;page-break-inside:avoid"><tr>
-      <td style="${cell};vertical-align:top;padding:0 24px 0 0">
-        <div style="${lbl}">Amount in words</div><div style="font-weight:600">${rupeesInWords(total)}</div>
-        ${o.notes ? `<div style="${lbl};margin-top:12px">Note</div><div style="color:#3d3d3d">${esc(o.notes)}</div>` : ""}
-      </td>
-      <td style="${cell};vertical-align:top;width:270px;padding:0"><table style="${T};font-size:12.5px">
-        <tr><td style="${cell};padding:4px 8px;color:${MUTED}">Subtotal (${lines.length} item${lines.length === 1 ? "" : "s"})</td><td style="${cell};padding:4px 8px;text-align:right">${m(sub)}</td></tr>
-        ${Math.abs(round) >= 0.01 ? `<tr><td style="${cell};padding:4px 8px;color:${MUTED}">Adjustment</td><td style="${cell};padding:4px 8px;text-align:right">${round > 0 ? "" : "− "}${m(Math.abs(round))}</td></tr>` : ""}
-        <tr><td style="${cell};padding:9px 8px;background:${INK};color:#fff;font-weight:700;font-size:14px">Total${pending ? " (priced)" : ""}</td><td style="${cell};padding:9px 8px;background:${INK};color:${GOLD};text-align:right;font-weight:800;font-size:15px">${m(total)}</td></tr>
-        ${paid ? `<tr><td style="${cell};padding:4px 8px;color:#1b7f3b">Paid</td><td style="${cell};padding:4px 8px;text-align:right;color:#1b7f3b">− ${m(total)}</td></tr>
-        <tr><td style="${cell};padding:4px 8px;font-weight:700">Balance due</td><td style="${cell};padding:4px 8px;text-align:right;font-weight:700">${m(0)}</td></tr>` : ""}
-      </table></td></tr></table>
+      <table style="${T};margin-top:16px;page-break-inside:avoid"><tr>
+        <td style="${C};vertical-align:top;padding:0 28px 0 0">
+          <div style="${lbl}">Total in words</div><div style="font-weight:600;margin-top:3px">${rupeesInWords(total)}</div>
+          ${o.notes ? `<div style="${lbl};margin-top:14px">Note</div><div style="margin-top:3px;color:#3a3a3a">${esc(o.notes)}</div>` : ""}
+          <div style="${lbl};margin-top:14px">Payment terms</div><div style="margin-top:3px;color:#3a3a3a">${o.payment_mode === "prepaid" ? "Pre-pay before delivery" : "Pay on delivery"}${paid ? ` · <b style="color:#1b7f3b">Paid ${D(o.paid_at)}${o.payment_method ? " by " + esc(o.payment_method) : ""}</b>${o.payment_ref && o.payment_ref !== o.payment_method ? " (ref " + esc(o.payment_ref) + ")" : ""}` : ""}</div>
+        </td>
+        <td style="${C};vertical-align:top;width:280px;padding:0"><table style="${T}">
+          <tr><td style="${C};padding:5px 0;color:${MUTED}">Subtotal · ${lines.length} item${lines.length === 1 ? "" : "s"}</td><td style="${C};padding:5px 0;text-align:right">${m(sub)}</td></tr>
+          ${Math.abs(adj) >= 0.01 ? `<tr><td style="${C};padding:5px 0;color:${MUTED}">Adjustment</td><td style="${C};padding:5px 0;text-align:right">${adj < 0 ? "− " : ""}${m(Math.abs(adj))}</td></tr>` : ""}
+          <tr><td colspan="2" style="${C};padding:0"><div style="height:1px;background:${INK};margin:6px 0"></div></td></tr>
+          <tr><td style="${C};padding:4px 0;font-weight:700;font-size:13px">Total${pending ? " (priced)" : ""}</td><td style="${C};padding:4px 0;text-align:right;font-weight:800;font-size:13px">${m(total)}</td></tr>
+          ${paid ? `<tr><td style="${C};padding:4px 0;color:#1b7f3b">Amount paid</td><td style="${C};padding:4px 0;text-align:right;color:#1b7f3b">− ${m(total)}</td></tr>` : ""}
+          <tr><td colspan="2" style="${C};padding:8px 0 0"><div style="background:${INK};color:#fff;border-radius:6px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:10.5px;letter-spacing:1px;text-transform:uppercase;font-weight:700;color:#cfcfcf">${cancelled ? "Cancelled" : paid ? "Balance due" : "Amount due"}</span>
+            <span style="font-size:21px;font-weight:800;color:${GOLD}">${m(paid || cancelled ? 0 : total)}</span></div></td></tr>
+        </table></td></tr></table>
 
-    ${!paid && !cancelled && (c.upi || bank || c.qr) ? `<table style="${T};margin-top:18px;page-break-inside:avoid;border:1px solid ${LINE}"><tr>
-      ${c.qr ? `<td style="${cell};padding:12px;width:110px;vertical-align:top"><img src="${esc(c.qr)}" crossorigin="anonymous" style="width:100px;height:100px;object-fit:contain;display:block"><div style="font-size:10px;color:${MUTED};text-align:center;margin-top:3px">Scan to pay</div></td>` : ""}
-      <td style="${cell};padding:12px;vertical-align:top"><div style="${lbl}">How to pay</div>
-        ${c.upi ? `<div>UPI ID: <b>${esc(c.upi)}</b></div>` : ""}${bank ? `<div style="margin-top:${c.upi ? 6 : 0}px">${bank}</div>` : ""}
-        <div style="color:${MUTED};font-size:11px;margin-top:6px">Please mention <b>${esc(billNo(o))}</b> in the payment note.</div></td>
-    </tr></table>` : ""}
-
-    <table style="${T};margin-top:26px;page-break-inside:avoid"><tr>
-      <td style="${cell};vertical-align:bottom;padding:0 20px 0 0;font-size:10.5px;color:${MUTED}">
-        ${c.terms ? `<div style="${lbl}">Terms</div><div>${esc(c.terms).replace(/\n/g, "<br>")}</div>` : ""}
-        <div style="margin-top:10px;color:${INK};font-weight:600;font-size:12px">Thank you for your business.</div></td>
-      <td style="${cell};vertical-align:bottom;text-align:center;width:200px;padding:0">
-        <div style="height:46px"></div><div style="border-top:1px solid ${INK};padding-top:4px;font-size:11px">Authorised signatory</div>
-        <div style="font-size:10.5px;color:${MUTED}">for ${esc(c.name || "Back of House Co")}</div></td></tr></table>
+      ${showPay ? `<table style="${T};margin-top:22px;page-break-inside:avoid;border:1px solid ${LINE};border-radius:8px"><tr>
+        ${c.qr ? `<td style="${C};padding:12px 0 12px 12px;width:96px;vertical-align:middle"><img src="${esc(c.qr)}" crossorigin="anonymous" style="width:86px;height:86px;object-fit:contain;display:block"></td>` : ""}
+        <td style="${C};padding:12px 14px;vertical-align:middle"><div style="${lbl};margin-bottom:4px">Pay to</div>
+          ${c.upi ? `<div>UPI: <b>${esc(c.upi)}</b></div>` : ""}${bank ? `<div style="margin-top:2px">${bank}</div>` : ""}
+          <div style="color:${MUTED};font-size:11px;margin-top:4px">Please write <b>${esc(billNo(o))}</b> in the payment note.</div></td></tr></table>` : ""}
     </div>
-    <div style="background:${INK};color:#d8d8d8;font-size:10.5px;padding:8px 32px;display:flex;justify-content:space-between;gap:12px">
-      <span>${esc(c.name || "Back of House Co")} · Restaurant supplies & hospitality consultants</span><span>${contact || "backofhouseco.in"}</span></div>
+
+    <div style="flex:1"></div>
+    <div style="padding:0 36px 22px;page-break-inside:avoid">
+      <table style="${T}"><tr>
+        <td style="${C};vertical-align:bottom;padding:0 24px 0 0;font-size:10.5px;color:${MUTED};line-height:1.5">
+          ${c.terms ? `<div style="${lbl};margin-bottom:3px">Terms</div>${esc(c.terms).replace(/\n/g, "<br>")}` : ""}
+          <div style="margin-top:10px;color:${INK};font-size:12.5px;font-weight:700">Thank you for your business!</div></td>
+        <td style="${C};vertical-align:bottom;text-align:right;width:210px;padding:0">
+          <div style="font-size:11px;color:${MUTED}">For ${esc(c.name || "Back of House Co")}</div>
+          <div style="height:44px"></div><div style="border-top:1px solid ${INK};padding-top:4px;font-size:11px;font-weight:600">Authorised signatory</div></td></tr></table>
+    </div>
+    <div style="background:${INK};color:#cfcfcf;font-size:10.5px;padding:10px 36px;display:flex;justify-content:space-between;gap:12px;border-top:3px solid ${GOLD}">
+      <span><b style="color:#fff">${esc(c.name || "Back of House Co")}</b> · Restaurant &amp; hospitality consultants</span>
+      <span>${[c.phone && esc(c.phone), c.email && esc(c.email)].filter(Boolean).join(" · ") || "backofhouseco.in"}</span></div>
   </div>`;
 }
 
