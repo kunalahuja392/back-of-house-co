@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
 
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
-        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#D9822B")));
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#E8A43C")));
         root.addView(bar, new FrameLayout.LayoutParams(-1, dp(4), Gravity.TOP));
 
         offline = buildOfflineView();

@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_KEY, USERS_FUNCTION } from "./config.js?v=24";
+import { SUPABASE_URL, SUPABASE_KEY, USERS_FUNCTION } from "./config.js?v=25";
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -353,12 +353,12 @@ export function invoiceHTML(d, names = {}) {
     ${st ? `<div style="position:absolute;top:86px;left:42%;transform:rotate(-10deg);border:3px solid ${st[1]};color:${st[1]};font-weight:800;font-size:22px;letter-spacing:2px;padding:4px 14px;border-radius:8px;opacity:.75">${st[0]}</div>` : ""}
     <table style="width:100%;border-collapse:collapse"><tr>
       <td style="vertical-align:top">
-        <div style="display:flex;align-items:center;gap:12px">${c.logo ? `<img src="${esc(c.logo)}" crossorigin="anonymous" alt="" style="max-height:58px;max-width:170px;object-fit:contain">` : `<div style="width:44px;height:44px;border-radius:10px;background:#1f3a2e;color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center">B</div>`}
-          <div><div style="font-size:19px;font-weight:800">${esc(c.name || "Back of House Co")}</div><div style="color:#6b665e;font-size:11px">Restaurant supplies · procurement</div></div></div>
+        ${c.logo ? `<img src="${esc(c.logo)}" crossorigin="anonymous" alt="${esc(c.name || "Back of House Co")}" style="height:74px;max-width:200px;object-fit:contain;display:block">` : `<div style="display:flex;align-items:center;gap:12px"><div style="width:44px;height:44px;border-radius:10px;background:#18191a;color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center">B</div>
+          <div><div style="font-size:19px;font-weight:800">${esc(c.name || "Back of House Co")}</div><div style="color:#6b665e;font-size:11px">Restaurant supplies · procurement</div></div></div>`}
         <div style="margin-top:8px;color:#4a463f;font-size:11.5px">${c.address ? esc(c.address).replace(/\n/g, "<br>") + "<br>" : ""}${[c.phone && "📞 " + esc(c.phone), c.email && "✉ " + esc(c.email)].filter(Boolean).join(" · ")}${c.gstin ? "<br>GSTIN: <b>" + esc(c.gstin) + "</b>" : ""}</div>
       </td>
       <td style="vertical-align:top;text-align:right">
-        <div style="font-size:22px;font-weight:800;color:#1f3a2e;text-transform:uppercase;letter-spacing:.5px">${o.status === "cancelled" ? "Cancelled bill" : billTitle(o)}</div>
+        <div style="font-size:22px;font-weight:800;color:#18191a;text-transform:uppercase;letter-spacing:.5px">${o.status === "cancelled" ? "Cancelled bill" : billTitle(o)}</div>
         <table style="margin-left:auto;margin-top:6px;font-size:12px;border-collapse:collapse">
           <tr><td style="color:#6b665e;padding:1px 8px">${o.invoice_no ? "Invoice no." : "Proforma no."}</td><td style="font-weight:700">${esc(billNo(o))}</td></tr>
           <tr><td style="color:#6b665e;padding:1px 8px">${o.invoice_no ? "Invoice date" : "Date"}</td><td>${D(o.invoice_date || o.created_at)}</td></tr>
@@ -366,7 +366,7 @@ export function invoiceHTML(d, names = {}) {
           <tr><td style="color:#6b665e;padding:1px 8px">Delivery</td><td>${o.delivered_at ? "Delivered " + D(o.delivered_at) : D(o.delivery_date)}</td></tr>
         </table>
       </td></tr></table>
-    <div style="height:2px;background:#1f3a2e;margin:14px 0 12px"></div>
+    <div style="height:3px;background:#e8a43c;margin:14px 0 12px"></div>
     <table style="width:100%;border-collapse:collapse"><tr>
       <td style="vertical-align:top;width:58%"><div style="color:#6b665e;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;font-weight:700">Bill to</div>
         <div style="font-size:14px;font-weight:700;margin-top:2px">${esc(r.name || "")}</div>
@@ -377,7 +377,7 @@ export function invoiceHTML(d, names = {}) {
         ${d.coordinator?.name ? `<div style="margin-top:4px;color:#4a463f;font-size:11.5px">Coordinator: ${esc(d.coordinator.name)}${d.coordinator.phone ? " · " + esc(d.coordinator.phone) : ""}</div>` : ""}</td>
     </tr></table>
     <table style="width:100%;border-collapse:collapse;margin-top:14px;font-size:12px">
-      <thead><tr style="background:#1f3a2e;color:#fff">
+      <thead><tr style="background:#18191a;color:#fff">
         <th style="padding:7px 6px;text-align:left;width:26px">#</th><th style="padding:7px 6px;text-align:left">Item</th>
         <th style="padding:7px 6px;text-align:right">Qty</th><th style="padding:7px 6px;text-align:left">Unit</th>
         <th style="padding:7px 6px;text-align:right">Rate</th><th style="padding:7px 6px;text-align:right">Amount</th></tr></thead>
@@ -394,7 +394,7 @@ export function invoiceHTML(d, names = {}) {
       <td style="vertical-align:top;width:250px"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
         <tr><td style="padding:3px 6px;color:#6b665e">Items</td><td style="padding:3px 6px;text-align:right">${lines.length}</td></tr>
         <tr><td style="padding:3px 6px;color:#6b665e">Subtotal</td><td style="padding:3px 6px;text-align:right">${m(sub)}</td></tr>
-        <tr style="background:#1f3a2e;color:#fff;font-size:14px"><td style="padding:7px 6px;font-weight:700">Total${lines.some((l) => l.unit_price == null) ? " (priced items)" : ""}</td><td style="padding:7px 6px;text-align:right;font-weight:800">${m(o.total)}</td></tr>
+        <tr style="background:#18191a;color:#fff;font-size:14px"><td style="padding:7px 6px;font-weight:700">Total${lines.some((l) => l.unit_price == null) ? " (priced items)" : ""}</td><td style="padding:7px 6px;text-align:right;font-weight:800">${m(o.total)}</td></tr>
         ${paid ? `<tr><td style="padding:4px 6px;color:#1b7f3b">Paid</td><td style="padding:4px 6px;text-align:right;color:#1b7f3b">− ${m(o.total)}</td></tr><tr><td style="padding:3px 6px;font-weight:700">Balance</td><td style="padding:3px 6px;text-align:right;font-weight:700">${m(0)}</td></tr>` : ""}
       </table></td></tr></table>
     ${!paid && o.status !== "cancelled" && (c.upi || bank || c.qr) ? `<div style="margin-top:14px;border:1px solid #e6e0d6;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center;page-break-inside:avoid">

@@ -1,10 +1,10 @@
-import { sb, state, $, $$, esc, toast, q, modal, callUsersFn } from "./lib.js?v=24";
-import * as admin from "./admin.js?v=24";
-import * as reports from "./reports.js?v=24";
-import * as coord from "./coordinator.js?v=24";
-import * as cust from "./customer.js?v=24";
-import * as growth from "./growth.js?v=24";
-import * as vend from "./vendor.js?v=24";
+import { sb, state, $, $$, esc, toast, q, modal, callUsersFn } from "./lib.js?v=25";
+import * as admin from "./admin.js?v=25";
+import * as reports from "./reports.js?v=25";
+import * as coord from "./coordinator.js?v=25";
+import * as cust from "./customer.js?v=25";
+import * as growth from "./growth.js?v=25";
+import * as vend from "./vendor.js?v=25";
 
 const root = document.getElementById("root");
 
@@ -68,7 +68,7 @@ function loginView(msg = "") {
   root.innerHTML = `
   <div class="login">
     <div class="hero">
-      <div class="brand"><span class="logo">B</span> Back of House Co</div>
+      <div class="brand"><img class="logo" src="img/brand/icon-light.png" alt=""> Back of House Co</div>
       <div>
         <h1>Everything your kitchen runs on, ordered in one place.</h1>
         <p style="max-width:440px;opacity:.85">Raw material, disposables, cleaning supplies and machines. Order before 4 PM, delivered tomorrow.</p>
@@ -101,7 +101,7 @@ function authShell(inner) {
   root.innerHTML = `
   <div class="login">
     <div class="hero">
-      <div class="brand"><span class="logo">B</span> Back of House Co</div>
+      <div class="brand"><img class="logo" src="img/brand/icon-light.png" alt=""> Back of House Co</div>
       <div><h1>Everything your kitchen runs on, ordered in one place.</h1></div>
       <div class="small" style="opacity:.6">Accounts are created by the Back of House Co team.</div>
     </div>
@@ -175,7 +175,7 @@ function shell() {
   <div class="topbar"><button class="btn sm" id="burger">☰</button><b>Back of House Co</b></div>
   <div class="app">
     <aside class="side" id="side">
-      <div class="brand"><span class="logo">B</span> Back of House Co</div>
+      <div class="brand"><img class="logo" src="img/brand/icon-light.png" alt=""> Back of House Co</div>
       <nav class="nav">
         ${items.map((i) => i.length === 1 ? `<div class="nav-sec">${esc(i[0])}</div>`
           : `<a href="#/${i[0]}" data-r="${i[0]}"><span>${i[1]}</span>${esc(i[2])}<span class="badge hidden" data-count="${i[0]}"></span></a>`).join("")}

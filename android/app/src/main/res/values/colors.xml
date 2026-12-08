@@ -1,4 +1,5 @@
 <resources>
     <color name="brand">#1F4D3A</color>
-    <color name="accent">#D9822B</color>
+    <color name="accent">#E8A43C</color>
+    <color name="icon_bg">#18191A</color>
 </resources>
